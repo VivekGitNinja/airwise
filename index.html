@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirWise — Urban Air Quality Assistant</title>
+<meta name="description" content="Live air quality (AQI, PM2.5, PM10) for any city, health guidance, and a chat assistant for low-emission routines and indoor air hacks.">
+<style>
+  :root{
+    --bg:#f4f7fb; --card:#ffffff; --ink:#12233a; --muted:#5b6b80; --line:#e3e9f0;
+    --brand:#0e7490; --brand2:#0891b2; --accent:#f59e0b;
+    --good:#16a34a; --moderate:#ca8a04; --usg:#ea580c; --unhealthy:#dc2626; --very:#7e22ce; --haz:#7f1d1d;
+    --radius:16px; --shadow:0 6px 24px rgba(18,35,58,.08);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 16px 48px}
+  header.hero{background:linear-gradient(135deg,#0e7490,#155e75 55%,#0f766e);color:#fff;border-radius:0 0 24px 24px;padding:34px 20px 28px}
+  header.hero .inner{max-width:1020px;margin:0 auto;padding:0 16px}
+  header.hero h1{font-size:clamp(28px,4.5vw,42px);letter-spacing:-.5px}
+  header.hero h1 span{color:#fde68a}
+  header.hero p{opacity:.92;max-width:640px;margin-top:8px;font-size:16px}
+  .badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;margin-bottom:12px;letter-spacing:.4px}
+  .search-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:-18px;padding:18px;position:relative;z-index:5}
+  .search-row{display:flex;gap:10px;flex-wrap:wrap}
+  .search-box{flex:1;min-width:220px;position:relative}
+  .search-box input{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;outline:none}
+  .search-box input:focus{border-color:var(--brand2)}
+  .suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:none;z-index:20}
+  .suggest button{display:block;width:100%;text-align:left;padding:11px 14px;background:none;border:0;font-size:15px;cursor:pointer}
+  .suggest button:hover{background:#f0f9ff}
+  .suggest small{color:var(--muted);display:block;font-size:12px}
+  .btn{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
+  .btn:hover{background:#155e75}
+  .btn.ghost{background:#eef2f6;color:var(--ink)}
+  .btn.ghost:hover{background:#e2e8f0}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
+  .chip:hover{border-color:var(--brand2);color:var(--brand)}
+  .status-line{font-size:13px;color:var(--muted);margin-top:10px}
+  .status-line .demo{color:#b45309;font-weight:700}
+  .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:16px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+  .card h2{font-size:18px;margin-bottom:4px}
+  .card .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .aqi-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .aqi-num{width:128px;height:128px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
+  .aqi-num b{font-size:44px;line-height:1}
+  .aqi-num span{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-top:4px}
+  .aqi-info h3{font-size:22px}
+  .aqi-info p{color:var(--muted);font-size:14px;margin-top:4px}
+  .pollutants{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+  @media (max-width:560px){.pollutants{grid-template-columns:repeat(2,1fr)}}
+  .pol{border:1px solid var(--line);border-radius:12px;padding:12px}
+  .pol .name{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
+  .pol .val{font-size:22px;font-weight:800;margin-top:2px}
+  .pol .unit{font-size:12px;color:var(--muted);font-weight:400}
+  .pol .tag{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff}
+  .bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
+  .bars .bar{flex:1;border-radius:4px 4px 0 0;min-height:4px;position:relative}
+  .bars .bar:hover{opacity:.85}
+  .bars-wrap{overflow-x:auto}
+  .legend{font-size:12px;color:var(--muted);margin-top:8px}
+  .guide-list{list-style:none}
+  .guide-list li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+  .guide-list li:last-child{border-bottom:0}
+  .guide-list li b{color:var(--brand)}
+  .scale{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
+  .scale div{border-radius:8px;color:#fff;font-size:11px;font-weight:700;text-align:center;padding:8px 2px}
+  @media (max-width:560px){.scale{grid-template-columns:repeat(3,1fr)}}
+  /* Chat */
+  .chat-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;height:460px}
+  .chat-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fbfdff}
+  .msg{max-width:85%;padding:10px 13px;border-radius:14px;font-size:14.5px;line-height:1.5;white-space:pre-line}
+  .msg.user{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
+  .msg.bot{align-self:flex-start;background:#eef2f6;color:var(--ink);border-bottom-left-radius:4px}
+  .msg.bot b{color:var(--brand)}
+  .chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:#fff}
+  .chat-input input{flex:1;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;outline:none}
+  .chat-input input:focus{border-color:var(--brand2)}
+  .quick{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 10px;background:#fff}
+  .quick button{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer}
+  .quick button:hover{border-color:var(--brand2);color:var(--brand)}
+  footer{margin-top:28px;color:var(--muted);font-size:13px;text-align:center}
+  footer a{color:var(--brand)}
+  .spinner{width:18px;height:18px;border:3px solid #cbd5e1;border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-3px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="inner">
+    <span class="badge">PROMPTWARS CHALLENGE 06 &middot; URBAN AIR QUALITY ASSISTANT</span>
+    <h1>AirWise &mdash; Breathe <span>smarter</span> in your city</h1>
+    <p>Live air quality for any city on Earth, plain-language health guidance, and a chat assistant for low-emission routines and indoor air hacks. Powered by the free Open-Meteo Air Quality API &mdash; no sign-up, no key.</p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="search-card">
+    <div class="search-row">
+      <div class="search-box">
+        <input id="cityInput" type="text" placeholder="Search a city &mdash; e.g. Delhi, Mumbai, London, Beijing&hellip;" autocomplete="off" aria-label="Search a city">
+        <div class="suggest" id="suggest"></div>
+      </div>
+      <button class="btn" id="searchBtn">Check air</button>
+      <button class="btn ghost" id="geoBtn" title="Use my current location">&#9678; My location</button>
+    </div>
+    <div class="chips" id="quickCities"></div>
+    <div class="status-line" id="statusLine">Loading live air quality for <b>Delhi</b>&hellip;</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2 id="cityTitle">Delhi, India</h2>
+      <div class="sub" id="citySub">Live data &middot; US AQI &middot; updated just now</div>
+      <div class="aqi-hero">
+        <div class="aqi-num" id="aqiCircle" style="background:#7e22ce"><b id="aqiNum">&mdash;</b><span id="aqiLabel">Loading</span></div>
+        <div class="aqi-info">
+          <h3 id="aqiHeadline">Checking the air&hellip;</h3>
+          <p id="aqiAdvice">Fetching the latest readings from Open-Meteo.</p>
+        </div>
+      </div>
+      <div class="pollutants" id="pollutants"></div>
+      <h2 style="margin-top:22px">Next 24 hours &mdash; AQI forecast</h2>
+      <div class="sub">Hourly US AQI, local time</div>
+      <div class="bars-wrap"><div class="bars" id="forecastBars"></div></div>
+      <div class="legend" id="forecastLegend">Hover a bar to see the hour and AQI.</div>
+      <div class="scale">
+        <div style="background:#16a34a">0&ndash;50<br>Good</div>
+        <div style="background:#ca8a04">51&ndash;100<br>Moderate</div>
+        <div style="background:#ea580c">101&ndash;150<br>Sensitive</div>
+        <div style="background:#dc2626">151&ndash;200<br>Unhealthy</div>
+        <div style="background:#7e22ce">201&ndash;300<br>Very unh.</div>
+        <div style="background:#7f1d1d">301+<br>Hazardous</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Health guidance</h2>
+      <div class="sub">Based on the current AQI level</div>
+      <ul class="guide-list" id="guideList"></ul>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Ask AirWise &mdash; your air-quality assistant</h2>
+    <div class="sub">Rule-based and fully offline-friendly: it answers from the live AQI above plus curated guidance on low-emission routines and indoor air hacks. It does not send your questions anywhere.</div>
+    <div class="chat-box">
+      <div class="chat-log" id="chatLog"></div>
+      <div class="quick" id="quickReplies"></div>
+      <div class="chat-input">
+        <input id="chatInput" type="text" placeholder="Ask&hellip; e.g. Should I go for a run today?" aria-label="Ask the assistant">
+        <button class="btn" id="chatSend">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Data: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo Air Quality API</a> (CAMS / Copernicus) &amp; Open-Meteo Geocoding API &mdash; free, no key.
+    AQI bands follow the US EPA scale. This is general information, not medical advice.
+    Built for PromptWars Challenge 06 (Hack2skill).
+  </footer>
+</div>
+<script>
+/* AirWise — Urban Air Quality Assistant (PromptWars Challenge 06) */
+'use strict';
+
+/* ---------- AQI bands (US EPA) ---------- */
+const BANDS = [
+  { max: 50,  label: 'Good',                  color: '#16a34a', short: 'Good',
+    headline: 'The air is good — enjoy it outside.',
+    advice: 'Air quality is satisfactory. Outdoor activity is fine for everyone.',
+    guide: [
+      ['<b>Everyone:</b> go outside freely — walk, run, cycle, play.', ''],
+      ['<b>Windows:</b> a great time to ventilate your home naturally.', ''],
+      ['<b>Routine:</b> walk or cycle short trips instead of driving — zero tailpipe emissions.', ''],
+      ['<b>Sensitive groups:</b> no precautions needed today.', '']
+    ]},
+  { max: 100, label: 'Moderate',              color: '#ca8a04', short: 'Moderate',
+    headline: 'Air is acceptable — most people are fine.',
+    advice: 'Acceptable quality, but unusually sensitive people may notice mild irritation.',
+    guide: [
+      ['<b>Most people:</b> outdoor activity is fine.', ''],
+      ['<b>Sensitive groups</b> (asthma, heart/lung conditions): consider shorter outdoor workouts.', ''],
+      ['<b>Routine:</b> prefer public transport or carpooling over solo car trips.', ''],
+      ['<b>Home:</b> ventilate in the morning when traffic is lighter.', '']
+    ]},
+  { max: 150, label: 'Unhealthy for Sensitive Groups', color: '#ea580c', short: 'Sensitive',
+    headline: 'Sensitive groups should take it easy outdoors.',
+    advice: 'People with asthma, heart or lung disease, children and older adults may feel effects. Others can carry on, but long or intense outdoor exertion is best reduced.',
+    guide: [
+      ['<b>Sensitive groups:</b> reduce prolonged or heavy outdoor exertion; keep reliever inhaler handy.', ''],
+      ['<b>Everyone else:</b> shorter outdoor workouts are fine; avoid rush-hour traffic corridors.', ''],
+      ['<b>Mask:</b> an N95/FFP2 helps if you must be near traffic or dust.', ''],
+      ['<b>Home:</b> keep windows shut during peak traffic; run a purifier on low if you have one.', '']
+    ]},
+  { max: 200, label: 'Unhealthy',             color: '#dc2626', short: 'Unhealthy',
+    headline: 'The air is unhealthy — limit outdoor exertion.',
+    advice: 'Everyone may start to feel effects. Sensitive groups may experience more serious symptoms.',
+    guide: [
+      ['<b>Everyone:</b> avoid long or intense outdoor exercise; move workouts indoors.', ''],
+      ['<b>Sensitive groups:</b> stay indoors as much as possible; follow your action plan.', ''],
+      ['<b>Mask:</b> wear a well-fitted N95/FFP2 outdoors.', ''],
+      ['<b>Home:</b> seal windows, run a HEPA purifier, avoid candles, incense and smoking indoors.', '']
+    ]},
+  { max: 300, label: 'Very Unhealthy',        color: '#7e22ce', short: 'Very unh.',
+    headline: 'Very unhealthy air — stay indoors if you can.',
+    advice: 'Health alert: the risk of serious effects is higher for everyone.',
+    guide: [
+      ['<b>Everyone:</b> avoid all outdoor exertion; stay indoors with windows closed.', ''],
+      ['<b>Children &amp; elderly:</b> keep them indoors; watch for coughing, wheezing or breathlessness.', ''],
+      ['<b>Mask:</b> N95/FFP2 is essential if you must go out.', ''],
+      ['<b>Home:</b> HEPA purifier on high in the room you use most; do not vacuum without a HEPA filter.', '']
+    ]},
+  { max: 500, label: 'Hazardous',             color: '#7f1d1d', short: 'Hazardous',
+    headline: 'Hazardous air — emergency conditions.',
+    advice: 'Everyone is likely to be affected. Treat this as a health emergency and stay indoors.',
+    guide: [
+      ['<b>Everyone:</b> remain indoors; avoid any outdoor physical activity.', ''],
+      ['<b>Symptoms</b> (chest tightness, severe breathlessness): seek medical help promptly.', ''],
+      ['<b>Mask:</b> N95/FFP2 if you must step out, even briefly.', ''],
+      ['<b>Home:</b> seal gaps around doors/windows, purifier on high, avoid all indoor smoke sources.', '']
+    ]}
+];
+function bandFor(aqi){
+  if (aqi == null || isNaN(aqi)) return BANDS[1];
+  for (const b of BANDS) if (aqi <= b.max) return b;
+  return BANDS[BANDS.length - 1];
+}
+
+/* ---------- Pollutants ---------- */
+/* status thresholds are rough, practical cut-offs (µg/m³) for "good / moderate / high" */
+const POLLUTANTS = [
+  { key: 'pm2_5',            name: 'PM2.5', unit: 'µg/m³', desc: 'Fine particles — the main health risk', t: [12, 35] },
+  { key: 'pm10',             name: 'PM10',  unit: 'µg/m³', desc: 'Coarse particles — dust & pollen',      t: [20, 50] },
+  { key: 'ozone',            name: 'O₃ · Ozone', unit: 'µg/m³', desc: 'Ground-level ozone',              t: [60, 120] },
+  { key: 'nitrogen_dioxide', name: 'NO₂',   unit: 'µg/m³', desc: 'Traffic exhaust marker',               t: [20, 40] },
+  { key: 'sulphur_dioxide',  name: 'SO₂',   unit: 'µg/m³', desc: 'Industrial & fuel-burning marker',     t: [20, 50] },
+  { key: 'carbon_monoxide',  name: 'CO',    unit: 'µg/m³', desc: 'Incomplete combustion',                t: [1000, 4000] }
+];
+function polStatus(v, t){
+  if (v == null || isNaN(v)) return { label: '—', color: '#94a3b8' };
+  if (v <= t[0]) return { label: 'Good', color: '#16a34a' };
+  if (v <= t[1]) return { label: 'Moderate', color: '#ca8a04' };
+  return { label: 'High', color: '#dc2626' };
+}
+
+/* ---------- Demo fallback (clearly labelled; used only if the live API is unreachable) ---------- */
+const DEMO = {
+  name: 'Delhi', country: 'India',
+  current: { pm2_5: 148.2, pm10: 172.5, ozone: 42.0, nitrogen_dioxide: 58.0, sulphur_dioxide: 14.0, carbon_monoxide: 1250, us_aqi: 187 },
+  hourly: { time: [], us_aqi: [] }
+};
+(function buildDemoHourly(){
+  const now = new Date(); now.setMinutes(0, 0, 0);
+  for (let i = 0; i < 24; i++){
+    const d = new Date(now.getTime() + i * 3600e3);
+    DEMO.hourly.time.push(d.toISOString().slice(0, 13) + ':00');
+    DEMO.hourly.us_aqi.push(Math.round(150 + 55 * Math.sin(i / 4.2) + (i % 5) * 4));
+  }
+})();
+
+/* ---------- State ---------- */
+let state = { city: 'Delhi', country: 'India', lat: 28.65, lon: 77.23, aqi: null, demo: false, data: null };
+const $ = id => document.getElementById(id);
+const QUICK_CITIES = [
+  { name: 'Delhi', country: 'India', lat: 28.65, lon: 77.23 },
+  { name: 'Mumbai', country: 'India', lat: 19.08, lon: 72.88 },
+  { name: 'Bengaluru', country: 'India', lat: 12.97, lon: 77.59 },
+  { name: 'Kolkata', country: 'India', lat: 22.57, lon: 88.36 },
+  { name: 'London', country: 'United Kingdom', lat: 51.51, lon: -0.13 },
+  { name: 'Beijing', country: 'China', lat: 39.90, lon: 116.41 }
+];
+
+/* ---------- Rendering ---------- */
+function renderAll(){
+  const d = state.data;
+  const aqi = d && d.current && d.current.us_aqi != null ? d.current.us_aqi : null;
+  state.aqi = aqi;
+  const band = bandFor(aqi);
+  $('cityTitle').textContent = state.city + (state.country ? ', ' + state.country : '');
+  $('citySub').textContent = (state.demo ? 'Demo data — live API unreachable · ' : 'Live data · ') +
+    'US AQI · updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  $('aqiCircle').style.background = band.color;
+  $('aqiNum').textContent = aqi == null ? '—' : Math.round(aqi);
+  $('aqiLabel').textContent = band.label;
+  $('aqiHeadline').textContent = band.headline;
+  $('aqiAdvice').textContent = band.advice + (state.demo ? ' (Showing realistic sample data because the live API could not be reached.)' : '');
+  $('guideList').innerHTML = band.guide.map(g => '<li>' + g[0] + '</li>').join('');
+  $('statusLine').innerHTML = state.demo
+    ? '<span class="demo">Demo data</span> — live Open-Meteo API unreachable, showing realistic sample readings for ' + state.city + '.'
+    : 'Live from Open-Meteo · ' + state.city + ' (' + state.lat.toFixed(2) + ', ' + state.lon.toFixed(2) + ')';
+  /* pollutants */
+  $('pollutants').innerHTML = POLLUTANTS.map(p => {
+    const v = d && d.current ? d.current[p.key] : null;
+    const s = polStatus(v, p.t);
+    return '<div class="pol"><div class="name">' + p.name + '</div>' +
+      '<div class="val">' + (v == null ? '—' : (v >= 100 ? Math.round(v) : v.toFixed(1))) + ' <span class="unit">' + p.unit + '</span></div>' +
+      '<div style="font-size:12px;color:var(--muted)">' + p.desc + '</div>' +
+      '<span class="tag" style="background:' + s.color + '">' + s.label + '</span></div>';
+  }).join('');
+  /* forecast bars */
+  const bars = $('forecastBars');
+  bars.innerHTML = '';
+  const times = (d && d.hourly && d.hourly.time) || [];
+  const vals = (d && d.hourly && d.hourly.us_aqi) || [];
+  const nowIdx = times.findIndex(t => new Date(t).getTime() >= Date.now() - 3600e3);
+  const start = nowIdx < 0 ? 0 : nowIdx;
+  let shown = 0;
+  for (let i = start; i < times.length && shown < 24; i++, shown++){
+    const v = vals[i];
+    if (v == null) continue;
+    const b = bandFor(v);
+    const el = document.createElement('div');
+    el.className = 'bar';
+    el.style.height = Math.max(6, Math.min(100, v / 3)) + '%';
+    el.style.background = b.color;
+    const dt = new Date(times[i]);
+    el.title = dt.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' — US AQI ' + Math.round(v) + ' (' + b.label + ')';
+    bars.appendChild(el);
+  }
+  $('forecastLegend').textContent = shown
+    ? 'Next ' + shown + ' hours, local time — hover a bar for the hour and AQI.'
+    : 'Forecast unavailable right now.';
+}
+
+/* ---------- Data fetching ---------- */
+async function fetchAQ(lat, lon){
+  const url = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=' + lat +
+    '&longitude=' + lon +
+    '&current=pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,us_aqi' +
+    '&hourly=pm2_5,pm10,us_aqi&forecast_days=2&timezone=auto';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('API HTTP ' + res.status);
+  return await res.json();
+}
+async function loadCity(city){
+  state.city = city.name; state.country = city.country || ''; state.lat = city.lat; state.lon = city.lon;
+  state.demo = false;
+  $('statusLine').innerHTML = '<span class="spinner"></span> Loading live air quality for <b>' + city.name + '</b>…';
+  try {
+    state.data = await fetchAQ(city.lat, city.lon);
+  } catch (e) {
+    state.demo = true;
+    state.data = JSON.parse(JSON.stringify(DEMO));
+    state.data.name = city.name;
+  }
+  renderAll();
+}
+
+/* ---------- City search ---------- */
+let searchTimer = null;
+$('cityInput').addEventListener('input', () => {
+  const q = $('cityInput').value.trim();
+  const box = $('suggest');
+  clearTimeout(searchTimer);
+  if (q.length < 2){ box.style.display = 'none'; return; }
+  searchTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json');
+      const j = await res.json();
+      const list = (j.results || []).slice(0, 5);
+      if (!list.length){ box.style.display = 'none'; return; }
+      box.innerHTML = '';
+      list.forEach(r => {
+        const b = document.createElement('button');
+        b.innerHTML = r.name + '<small>' + [r.admin1, r.country].filter(Boolean).join(', ') + ' · ' + r.latitude.toFixed(2) + ', ' + r.longitude.toFixed(2) + '</small>';
+        b.onclick = () => { box.style.display = 'none'; $('cityInput').value = r.name; loadCity({ name: r.name, country: r.country, lat: r.latitude, lon: r.longitude }); };
+        box.appendChild(b);
+      });
+      box.style.display = 'block';
+    } catch (e){ box.style.display = 'none'; }
+  }, 300);
+});
+document.addEventListener('click', e => { if (!$('cityInput').contains(e.target) && !$('suggest').contains(e.target)) $('suggest').style.display = 'none'; });
+$('cityInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter'){ $('suggest').style.display = 'none'; doSearch(); }
+});
+function doSearch(){
+  const q = $('cityInput').value.trim();
+  if (!q) return;
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=1&language=en&format=json')
+    .then(r => r.json())
+    .then(j => {
+      const r = (j.results || [])[0];
+      if (r) loadCity({ name: r.name, country: r.country, lat: r.latitude, lon: r.longitude });
+      else $('statusLine').textContent = 'No city found for "' + q + '". Try another spelling.';
+    })
+    .catch(() => { $('statusLine').textContent = 'Search failed (network). Try a quick-pick city below.'; });
+}
+$('searchBtn').addEventListener('click', doSearch);
+$('geoBtn').addEventListener('click', () => {
+  if (!navigator.geolocation){ $('statusLine').textContent = 'Geolocation is not supported by this browser.'; return; }
+  $('statusLine').innerHTML = '<span class="spinner"></span> Locating you…';
+  navigator.geolocation.getCurrentPosition(
+    pos => loadCity({ name: 'Your location', country: '', lat: pos.coords.latitude, lon: pos.coords.longitude }),
+    () => { $('statusLine').textContent = 'Could not get your location — permission denied or unavailable.'; },
+    { timeout: 10000 });
+});
+$('quickCities').innerHTML = QUICK_CITIES.map(c =>
+  '<button class="chip" data-lat="' + c.lat + '" data-lon="' + c.lon + '" data-name="' + c.name + '" data-country="' + c.country + '">' + c.name + '</button>'
+).join('');
+$('quickCities').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  loadCity({ name: b.dataset.name, country: b.dataset.country, lat: +b.dataset.lat, lon: +b.dataset.lon });
+});
+
+/* ---------- Chat assistant (rule-based, client-side) ---------- */
+const QUICK_Q = ['Should I go for a run today?', 'How can I cut my emissions?', 'Indoor air hacks', 'Do I need a mask?', 'What is PM2.5?'];
+function aqiWord(){ return state.aqi == null ? 'unknown right now' : Math.round(state.aqi) + ' (' + bandFor(state.aqi).label + ')'; }
+function botSay(text){
+  const log = $('chatLog');
+  const d = document.createElement('div');
+  d.className = 'msg bot'; d.innerHTML = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+function userSay(text){
+  const log = $('chatLog');
+  const d = document.createElement('div');
+  d.className = 'msg user'; d.textContent = text;
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+function answer(q){
+  const s = q.toLowerCase();
+  const aqi = state.aqi, band = bandFor(aqi);
+  const city = state.city;
+  const has = (...ws) => ws.some(w => s.includes(w));
+  if (has('run', 'jog', 'exercise', 'workout', 'walk', 'outdoor', 'cycling', 'cycle', 'morning walk')) {
+    if (aqi == null) return 'I don\'t have a live AQI reading right now, so I can\'t judge the air. As a rule: if you can see haze or smell smoke, keep workouts indoors.';
+    if (aqi <= 50) return '<b>Yes — go for it.</b> The AQI in ' + city + ' is ' + aqiWord() + ', which is Good. Great conditions for a run, walk or cycle. Early morning is usually cleanest.';
+    if (aqi <= 100) return 'The AQI in ' + city + ' is ' + aqiWord() + ' — <b>fine for most people</b>. Keep it moderate, avoid busy roads, and if you have asthma, carry your inhaler.';
+    if (aqi <= 150) return 'The AQI in ' + city + ' is ' + aqiWord() + '. <b>Keep it short and light</b> outdoors; if you have asthma or a heart/lung condition, work out indoors today.';
+    return 'The AQI in ' + city + ' is ' + aqiWord() + '. <b>Please don\'t exercise outdoors today</b> — move your workout inside. Heavy breathing pulls far more pollution deep into your lungs.';
+  }
+  if (has('mask', 'n95', 'ffp2', 'respirator')) {
+    if (aqi != null && aqi <= 100) return 'The AQI in ' + city + ' is ' + aqiWord() + ', so <b>no mask is needed</b> for most people. A mask only helps above ~100 AQI, and only a well-fitted N95/FFP2 — cloth and surgical masks don\'t filter PM2.5.';
+    return 'With AQI at ' + aqiWord() + ' in ' + city + ', a <b>well-fitted N95/FFP2 mask</b> genuinely helps outdoors — it filters ~95% of PM2.5. Check the seal (no gaps at the nose/cheeks), and replace it when breathing gets hard or it gets damp. Cloth masks won\'t cut it for PM2.5.';
+  }
+  if (has('plant', 'indoor', 'inside', 'home', 'room', 'purifier', 'hepa', 'hack')) {
+    return '<b>Indoor air hacks that actually work:</b>\n• <b>Ventilate smart:</b> open windows when outdoor AQI is lowest (usually early morning), shut them in traffic peaks.\n• <b>HEPA purifier:</b> run it in the room you sleep in; size it to the room (CADR ≥ room area).\n• <b>Cooking:</b> always use the exhaust fan — gas stoves spike indoor PM2.5 and NO₂ fast.\n• <b>Cut sources:</b> no candles, incense or smoking indoors; vacuum with a HEPA filter.\n• <b>Plants:</b> lovely, but they barely clean air — don\'t rely on them; ventilation and filtration do the real work.\n• <b>Humidity:</b> keep it 40–60% — too dry irritates airways, too damp grows mould.';
+  }
+  if (has('emission', 'car', 'drive', 'bus', 'metro', 'transport', 'commut', 'bike', 'ev', 'electric', 'footprint', 'low-emission', 'low emission', 'routine')) {
+    return '<b>Low-emission routines for the city:</b>\n• <b>Short trips (&lt;3 km):</b> walk or cycle — zero tailpipe emissions, and you skip traffic.\n• <b>Commute:</b> metro/bus over a solo car; one full bus replaces ~40 cars.\n• <b>Carpool:</b> share rides for regular routes — halves your per-trip emissions.\n• <b>Drive less, drive smooth:</b> no idling, steady speeds, correct tyre pressure (saves fuel and tyre dust).\n• <b>Deliveries:</b> batch orders instead of many small ones.\n• <b>At home:</b> switch to induction/electric cooking where possible and use fans over AC when you can — every kWh saved is emissions avoided.';
+  }
+  if (has('pm2.5', 'pm25', 'pm 2.5', 'what is pm', 'particle')) {
+    return '<b>PM2.5</b> = fine particles smaller than 2.5 micrometres — about 30× thinner than a human hair. They come from vehicle exhaust, burning, dust and industry, and they\'re the most dangerous pollutant because they travel deep into the lungs and even into the bloodstream. WHO\'s 24-hour guideline is 15 µg/m³. Right now in ' + city + ' it\'s <b>' + (state.data && state.data.current ? (state.data.current.pm2_5 != null ? state.data.current.pm2_5.toFixed(1) : '—') : '—') + ' µg/m³</b>.';
+  }
+  if (has('pm10', 'pm 10')) {
+    return '<b>PM10</b> = coarser particles under 10 micrometres — road dust, construction dust, pollen. They irritate eyes, nose and airways but don\'t penetrate as deep as PM2.5. Right now in ' + city + ': <b>' + (state.data && state.data.current ? (state.data.current.pm10 != null ? state.data.current.pm10.toFixed(1) : '—') : '—') + ' µg/m³</b>.';
+  }
+  if (has('aqi', 'air quality index', 'what is aqi', 'index')) {
+    return '<b>AQI (Air Quality Index)</b> turns pollutant levels into one 0–500 number: 0–50 Good, 51–100 Moderate, 101–150 Unhealthy for Sensitive Groups, 151–200 Unhealthy, 201–300 Very Unhealthy, 301+ Hazardous. It\'s driven by the worst pollutant (usually PM2.5). Right now ' + city + ' is at <b>' + aqiWord() + '</b>.';
+  }
+  if (has('asthma', 'child', 'children', 'baby', 'kid', 'pregnant', 'elderly', 'old', 'sensitive', 'heart', 'lung', 'copd')) {
+    if (aqi != null && aqi > 100) return 'With AQI at ' + aqiWord() + ' in ' + city + ', <b>sensitive groups should stay indoors</b> as much as possible, keep windows shut, run a purifier, and keep medicines/inhalers within reach. If breathing gets difficult, seek medical help — don\'t wait it out.';
+    return 'The AQI in ' + city + ' is ' + aqiWord() + '. Sensitive groups (children, elderly, pregnant people, asthma/heart/lung patients) are fine outdoors today, but it\'s still wise to avoid heavy traffic corridors and keep inhalers handy.';
+  }
+  if (has('window', 'ventilat', 'fresh air', 'open window')) {
+    if (aqi != null && aqi > 150) return 'The AQI in ' + city + ' is ' + aqiWord() + ' — <b>keep windows shut for now</b> and rely on a purifier. Open up briefly only if the AQI drops, ideally early morning.';
+    return 'The AQI in ' + city + ' is ' + aqiWord() + ', so <b>opening windows is fine</b>. Best time is early morning when traffic is light. Cross-ventilate for 15–20 minutes, then close up during traffic peaks.';
+  }
+  if (has('cook', 'kitchen', 'stove', 'gas')) {
+    return '<b>Cooking is the biggest indoor pollution source most people ignore.</b> Gas stoves spike NO₂ and PM2.5 within minutes. Always switch the exhaust fan on <i>before</i> you start cooking, cook with lids on, and ventilate the kitchen after. If you can, induction cooking removes the combustion entirely.';
+  }
+  if (has('hello', 'hi', 'hey', 'namaste')) {
+    return 'Hello! I\'m AirWise. Ask me about today\'s air in ' + city + ' (AQI ' + aqiWord() + '), whether it\'s safe to exercise, masks, indoor air hacks, or low-emission routines. Try one of the quick questions below.';
+  }
+  if (has('thank')) return 'You\'re welcome! Breathe easy — and check back later, the air changes through the day.';
+  return 'I can help with:\n• <b>Today\'s air</b> — ask "should I go for a run?" or "do I need a mask?" (AQI in ' + city + ' is ' + aqiWord() + ')\n• <b>Low-emission routines</b> — transport, commuting, home energy\n• <b>Indoor air hacks</b> — purifiers, ventilation, cooking, plants\n• <b>Explainers</b> — what PM2.5, PM10 and AQI actually mean\nTry one of the quick questions below.';
+}
+function ask(q){
+  const text = (q || '').trim();
+  if (!text) return;
+  userSay(text);
+  setTimeout(() => botSay(answer(text)), 350);
+}
+$('chatSend').addEventListener('click', () => { ask($('chatInput').value); $('chatInput').value = ''; $('chatInput').focus(); });
+$('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter'){ ask($('chatInput').value); $('chatInput').value = ''; } });
+$('quickReplies').innerHTML = QUICK_Q.map(q => '<button>' + q + '</button>').join('');
+$('quickReplies').addEventListener('click', e => { const b = e.target.closest('button'); if (b) ask(b.textContent); });
+
+/* ---------- Boot ---------- */
+botSay('Hello! I\'m <b>AirWise</b>, your air-quality assistant. Ask me about today\'s air, workouts, masks, indoor air hacks, or low-emission routines — or tap a quick question below.');
+loadCity({ name: 'Delhi', country: 'India', lat: 28.65, lon: 77.23 });
+</script>
+</body>
+</html>
