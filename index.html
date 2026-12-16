@@ -137,7 +137,10 @@
   .scale{margin-top:22px}
   .scale-bar{position:relative;height:12px;border-radius:999px;background:linear-gradient(90deg,#22c55e 0 10%,#eab308 10% 20%,#f97316 20% 30%,#ef4444 30% 40%,#a855f7 40% 60%,#991b1b 60% 100%)}
   .scale-marker{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid rgba(0,0,0,.35);transform:translate(-50%,-50%);transition:left 1.4s cubic-bezier(.22,1,.36,1);box-shadow:0 3px 10px rgba(0,0,0,.45)}
-  .scale-labels{display:flex;justify-content:space-between;margin-top:8px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .scale-labels{position:relative;height:16px;margin-top:8px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  .scale-labels span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+  .scale-labels span:first-child{transform:none}
+  .scale-labels span:last-child{transform:translateX(-100%)}
   @media (max-width:560px){.scale-labels span:nth-child(2),.scale-labels span:nth-child(5){display:none}}
 
   /* pollutants */
@@ -261,7 +264,7 @@
       </div>
       <div class="scale" aria-hidden="true">
         <div class="scale-bar"><span class="scale-marker" id="scaleMarker" style="left:0%"></span></div>
-        <div class="scale-labels"><span>Good</span><span>Moderate</span><span>Sensitive</span><span>Unhealthy</span><span>Very unh.</span><span>Hazardous</span></div>
+        <div class="scale-labels"><span style="left:0">Good</span><span style="left:15%">Moderate</span><span style="left:25%">Sensitive</span><span style="left:35%">Unhealthy</span><span style="left:50%">Very unh.</span><span style="left:100%">Hazardous</span></div>
       </div>
     </div>
 
@@ -494,9 +497,12 @@ function renderForecast(d){
   let best = 0;
   meta.forEach((m, i) => { if (m.v < meta[best].v) best = i; });
   const bt = new Date(meta[best].t);
-  $('bestHourText').innerHTML = '<b>Cleanest window:</b> around ' +
-    bt.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) +
-    ' — AQI drops to about <b>' + Math.round(meta[best].v) + '</b> (' + bandFor(meta[best].v).label + '). Plan walks and workouts then.';
+  const when = bt.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  $('bestHourText').innerHTML = (state.aqi != null && meta[best].v >= state.aqi - 2)
+    ? '<b>Cleanest window:</b> the air does not improve much in the next 24 hours — the least-bad moment is around ' + when +
+      ' at about <b>' + Math.round(meta[best].v) + '</b> (' + bandFor(meta[best].v).label + '). Keep outdoor time short today.'
+    : '<b>Cleanest window:</b> around ' + when +
+      ' — AQI drops to about <b>' + Math.round(meta[best].v) + '</b> (' + bandFor(meta[best].v).label + '). Plan walks and workouts then.';
   $('bestHour').hidden = false;
 }
 function renderAll(){
