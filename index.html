@@ -745,7 +745,16 @@ function renderForecast(d){
   const vals = (d && d.hourly && d.hourly[metric]) || [];
   const aqiVals = (d && d.hourly && d.hourly.us_aqi) || [];
   const curT = d && d.current && d.current.time ? String(d.current.time).slice(0, 13) : null;
-  let nowIdx = curT ? times.findIndex(t => String(t).slice(0, 13) >= curT) : -1;
+  /* city-local wall-clock hour: the API model time can lag the real clock,
+     so "now" comes from utc_offset_seconds, not current.time */
+  let cityHour = null;
+  if (d && d.utc_offset_seconds != null) {
+    const cn = new Date(Date.now() + d.utc_offset_seconds * 1000);
+    const p2 = n => String(n).padStart(2, '0');
+    cityHour = cn.getUTCFullYear() + '-' + p2(cn.getUTCMonth() + 1) + '-' + p2(cn.getUTCDate()) + 'T' + p2(cn.getUTCHours());
+  }
+  let nowIdx = cityHour ? times.findIndex(t => String(t).slice(0, 13) >= cityHour) : -1;
+  if (nowIdx < 0 && curT) nowIdx = times.findIndex(t => String(t).slice(0, 13) >= curT);
   if (nowIdx < 0) nowIdx = times.findIndex(t => new Date(t).getTime() >= Date.now() - 3600e3);
   const start = nowIdx < 0 ? 0 : nowIdx;
   const raw = [];
@@ -836,7 +845,12 @@ function renderForecast(d){
   });
   /* cleanest window is always judged on AQI */
   let best = -1;
-  meta.forEach((m, i) => { if (i === 0 && meta.length > 1) return; if (m.aqi != null && (best < 0 || m.aqi < meta[best].aqi)) best = i; });
+  meta.forEach((m, i) => {
+    const inProgress = cityHour ? String(m.t).slice(0, 13) <= cityHour : i === 0;
+    if (inProgress && meta.length > 1) return;
+    if (m.aqi != null && (best < 0 || m.aqi < meta[best].aqi)) best = i;
+  });
+  if (best < 0) meta.forEach((m, i) => { if (m.aqi != null && (best < 0 || m.aqi < meta[best].aqi)) best = i; });
   if (best < 0) return;
   const bt = new Date(meta[best].t);
   const wtParts = bt.toLocaleTimeString([], { hour: 'numeric' }).match(/(\d+)\s*(AM|PM)/i);
