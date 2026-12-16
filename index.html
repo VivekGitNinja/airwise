@@ -5,162 +5,302 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AirWise — Urban Air Quality Assistant</title>
 <meta name="description" content="Live air quality (AQI, PM2.5, PM10) for any city, health guidance, and a chat assistant for low-emission routines and indoor air hacks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#f4f7fb; --card:#ffffff; --ink:#12233a; --muted:#5b6b80; --line:#e3e9f0;
-    --brand:#0e7490; --brand2:#0891b2; --accent:#f59e0b;
-    --good:#16a34a; --moderate:#ca8a04; --usg:#ea580c; --unhealthy:#dc2626; --very:#7e22ce; --haz:#7f1d1d;
-    --radius:16px; --shadow:0 6px 24px rgba(18,35,58,.08);
+    --sky1:#1e0533; --sky2:#581c87; --accent:#a855f7; --accent-soft:rgba(168,85,247,.16);
+    --ink:#f5f7fa; --muted:rgba(245,247,250,.66); --faint:rgba(245,247,250,.42);
+    --glass:rgba(255,255,255,.07); --glass-strong:rgba(255,255,255,.11);
+    --line:rgba(255,255,255,.14); --radius:24px;
+    --good:#22c55e; --moderate:#eab308; --usg:#f97316; --unhealthy:#ef4444; --very:#a855f7; --haz:#991b1b;
   }
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
-  .wrap{max-width:1020px;margin:0 auto;padding:0 16px 48px}
-  header.hero{background:linear-gradient(135deg,#0e7490,#155e75 55%,#0f766e);color:#fff;border-radius:0 0 24px 24px;padding:34px 20px 28px}
-  header.hero .inner{max-width:1020px;margin:0 auto;padding:0 16px}
-  header.hero h1{font-size:clamp(28px,4.5vw,42px);letter-spacing:-.5px}
-  header.hero h1 span{color:#fde68a}
-  header.hero p{opacity:.92;max-width:640px;margin-top:8px;font-size:16px}
-  .badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;margin-bottom:12px;letter-spacing:.4px}
-  .search-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);margin-top:-18px;padding:18px;position:relative;z-index:5}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:var(--ink);line-height:1.55;min-height:100vh;overflow-x:hidden;
+    background:
+      radial-gradient(1100px 620px at 85% -10%, var(--accent-soft), transparent 60%),
+      radial-gradient(900px 560px at -10% 30%, rgba(56,189,248,.10), transparent 55%),
+      linear-gradient(180deg, var(--sky1) 0%, var(--sky2) 130%);
+    transition:background 1.4s ease;
+  }
+  /* drifting haze — the sky itself breathes */
+  .haze{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .haze span{position:absolute;border-radius:50%;filter:blur(70px);background:rgba(255,255,255,.07);animation:drift 46s ease-in-out infinite alternate}
+  .haze span:nth-child(1){width:520px;height:220px;left:-120px;top:12%}
+  .haze span:nth-child(2){width:640px;height:260px;right:-180px;top:38%;animation-duration:58s;animation-delay:-14s}
+  .haze span:nth-child(3){width:420px;height:190px;left:32%;bottom:-90px;animation-duration:52s;animation-delay:-26s}
+  @keyframes drift{from{transform:translateX(0) translateY(0)}to{transform:translateX(70px) translateY(-26px)}}
+  @media (prefers-reduced-motion:reduce){.haze span{animation:none}html{scroll-behavior:auto}}
+
+  .wrap{position:relative;z-index:1;max-width:1080px;margin:0 auto;padding:0 18px 56px}
+
+  /* ---------- floating glass nav ---------- */
+  nav.bar{
+    position:sticky;top:12px;z-index:50;margin:12px auto 0;max-width:1080px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:10px 12px 10px 18px;border-radius:999px;
+    background:rgba(10,14,20,.42);border:1px solid var(--line);
+    backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+    box-shadow:0 12px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.16);
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;letter-spacing:-.3px;color:var(--ink);text-decoration:none}
+  .brand .mark{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;transition:background 1.2s ease;flex:0 0 auto}
+  .brand small{display:block;font-size:9px;font-weight:700;letter-spacing:.32em;text-transform:uppercase;color:var(--muted)}
+  .nav-right{display:flex;align-items:center;gap:8px}
+  .live-chip{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;padding:8px 13px;border-radius:999px;border:1px solid var(--line);background:var(--glass);color:var(--ink)}
+  .live-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 0 rgba(74,222,128,.5);animation:pulse 2s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.45)}70%{box-shadow:0 0 0 8px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+  .nav-link{font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:999px;transition:.2s}
+  .nav-link:hover{color:#fff;background:var(--glass)}
+  @media (max-width:560px){.nav-link{display:none}}
+
+  /* ---------- hero ---------- */
+  .hero{text-align:center;padding:52px 0 8px}
+  .hero .kicker{font-size:11px;font-weight:800;letter-spacing:.3em;text-transform:uppercase;color:var(--accent);transition:color 1.2s ease}
+  .hero h1{font-size:clamp(38px,6.5vw,68px);font-weight:900;letter-spacing:-1.5px;line-height:1.02;margin-top:12px}
+  .hero h1 em{font-style:normal;color:var(--accent);transition:color 1.2s ease}
+  .hero p{color:var(--muted);max-width:620px;margin:14px auto 0;font-size:16.5px}
+
+  /* ---------- search ---------- */
+  .search-card{
+    margin-top:30px;border-radius:var(--radius);padding:18px;
+    background:var(--glass);border:1px solid var(--line);
+    backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+    box-shadow:0 20px 50px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.14);
+  }
   .search-row{display:flex;gap:10px;flex-wrap:wrap}
   .search-box{flex:1;min-width:220px;position:relative}
-  .search-box input{width:100%;padding:13px 14px;border:1.5px solid var(--line);border-radius:12px;font-size:16px;outline:none}
-  .search-box input:focus{border-color:var(--brand2)}
-  .suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);overflow:hidden;display:none;z-index:20}
-  .suggest button{display:block;width:100%;text-align:left;padding:11px 14px;background:none;border:0;font-size:15px;cursor:pointer}
-  .suggest button:hover{background:#f0f9ff}
-  .suggest small{color:var(--muted);display:block;font-size:12px}
-  .btn{border:0;border-radius:12px;padding:13px 18px;font-size:15px;font-weight:700;cursor:pointer;background:var(--brand);color:#fff}
-  .btn:hover{background:#155e75}
-  .btn.ghost{background:#eef2f6;color:var(--ink)}
-  .btn.ghost:hover{background:#e2e8f0}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .chip{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer}
-  .chip:hover{border-color:var(--brand2);color:var(--brand)}
-  .status-line{font-size:13px;color:var(--muted);margin-top:10px}
-  .status-line .demo{color:#b45309;font-weight:700}
-  .grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px;margin-top:16px}
-  @media (max-width:760px){.grid{grid-template-columns:1fr}}
-  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
-  .card h2{font-size:18px;margin-bottom:4px}
-  .card .sub{color:var(--muted);font-size:13px;margin-bottom:14px}
-  .aqi-hero{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
-  .aqi-num{width:128px;height:128px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;flex:0 0 auto}
-  .aqi-num b{font-size:44px;line-height:1}
-  .aqi-num span{font-size:12px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-top:4px}
-  .aqi-info h3{font-size:22px}
-  .aqi-info p{color:var(--muted);font-size:14px;margin-top:4px}
-  .pollutants{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
-  @media (max-width:560px){.pollutants{grid-template-columns:repeat(2,1fr)}}
-  .pol{border:1px solid var(--line);border-radius:12px;padding:12px}
-  .pol .name{font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:var(--muted)}
-  .pol .val{font-size:22px;font-weight:800;margin-top:2px}
-  .pol .unit{font-size:12px;color:var(--muted);font-weight:400}
-  .pol .tag{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;color:#fff}
-  .bars{display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px}
-  .bars .bar{flex:1;border-radius:4px 4px 0 0;min-height:4px;position:relative}
-  .bars .bar:hover{opacity:.85}
-  .bars-wrap{overflow-x:auto}
-  .legend{font-size:12px;color:var(--muted);margin-top:8px}
-  .guide-list{list-style:none}
-  .guide-list li{padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
-  .guide-list li:last-child{border-bottom:0}
-  .guide-list li b{color:var(--brand)}
-  .scale{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:12px}
-  .scale div{border-radius:8px;color:#fff;font-size:11px;font-weight:700;text-align:center;padding:8px 2px}
-  @media (max-width:560px){.scale{grid-template-columns:repeat(3,1fr)}}
-  /* Chat */
-  .chat-box{border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;height:460px}
-  .chat-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fbfdff}
-  .msg{max-width:85%;padding:10px 13px;border-radius:14px;font-size:14.5px;line-height:1.5;white-space:pre-line}
-  .msg.user{align-self:flex-end;background:var(--brand);color:#fff;border-bottom-right-radius:4px}
-  .msg.bot{align-self:flex-start;background:#eef2f6;color:var(--ink);border-bottom-left-radius:4px}
-  .msg.bot b{color:var(--brand)}
-  .chat-input{display:flex;gap:8px;padding:10px;border-top:1px solid var(--line);background:#fff}
-  .chat-input input{flex:1;padding:11px 12px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;outline:none}
-  .chat-input input:focus{border-color:var(--brand2)}
-  .quick{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 10px;background:#fff}
-  .quick button{border:1px solid var(--line);background:#f8fafc;border-radius:999px;padding:6px 11px;font-size:12.5px;cursor:pointer}
-  .quick button:hover{border-color:var(--brand2);color:var(--brand)}
-  footer{margin-top:28px;color:var(--muted);font-size:13px;text-align:center}
-  footer a{color:var(--brand)}
-  .spinner{width:18px;height:18px;border:3px solid #cbd5e1;border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-3px}
+  .search-box svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:var(--faint);pointer-events:none}
+  .search-box input{
+    width:100%;padding:15px 16px 15px 44px;border-radius:999px;font-size:16px;outline:none;color:var(--ink);
+    background:rgba(0,0,0,.28);border:1px solid var(--line);transition:.2s;font-family:inherit;
+  }
+  .search-box input::placeholder{color:var(--faint)}
+  .search-box input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+  .suggest{position:absolute;left:0;right:0;top:calc(100% + 8px);background:rgba(12,17,24,.92);border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.5);overflow:hidden;display:none;z-index:30;backdrop-filter:blur(16px)}
+  .suggest button{display:block;width:100%;text-align:left;padding:12px 16px;background:none;border:0;font-size:15px;cursor:pointer;color:var(--ink);font-family:inherit}
+  .suggest button:hover{background:rgba(255,255,255,.07)}
+  .suggest small{color:var(--muted);display:block;font-size:12px;margin-top:1px}
+  .btn{
+    border:0;border-radius:999px;padding:14px 22px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;
+    background:var(--accent);color:#fff;transition:background 1.2s ease, transform .15s;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3), 0 10px 26px rgba(0,0,0,.3);
+  }
+  .btn:hover{filter:brightness(1.12)} .btn:active{transform:scale(.98)}
+  .btn.ghost{background:var(--glass);color:var(--ink);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+  .btn.ghost:hover{background:var(--glass-strong)}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .chip{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);border-radius:999px;padding:8px 15px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s}
+  .chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+  .status-line{font-size:13px;color:var(--muted);margin-top:12px;min-height:19px}
+  .status-line .demo{color:#fbbf24;font-weight:700}
+  .spinner{width:16px;height:16px;border:2.5px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block;vertical-align:-3px;margin-right:6px}
   @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* ---------- cards ---------- */
+  .grid{display:grid;grid-template-columns:1.25fr .85fr;gap:16px;margin-top:16px}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{
+    border-radius:var(--radius);padding:24px;background:var(--glass);border:1px solid var(--line);
+    backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+    box-shadow:0 20px 50px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .card h2{font-size:19px;font-weight:800;letter-spacing:-.3px}
+  .card .sub{color:var(--muted);font-size:13px;margin-top:3px}
+  .eyebrow{font-size:10px;font-weight:800;letter-spacing:.28em;text-transform:uppercase;color:var(--accent);transition:color 1.2s ease}
+
+  /* AQI gauge */
+  .aqi-hero{display:flex;align-items:center;gap:26px;flex-wrap:wrap;margin-top:18px}
+  .gauge{position:relative;width:196px;height:196px;flex:0 0 auto}
+  .gauge svg{transform:rotate(-90deg)}
+  .gauge .track{stroke:rgba(255,255,255,.10)}
+  .gauge .prog{stroke:var(--accent);transition:stroke-dashoffset 1.4s cubic-bezier(.22,1,.36,1), stroke 1.2s ease}
+  .gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .gauge-center b{font-size:56px;font-weight:900;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+  .gauge-center span{font-size:10.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-top:5px;padding:0 22px;transition:color 1.2s ease}
+  .gauge-center small{font-size:10px;color:var(--faint);font-weight:700;letter-spacing:.2em;margin-top:3px}
+  .aqi-info{flex:1;min-width:220px}
+  .aqi-info h3{font-size:24px;font-weight:800;letter-spacing:-.4px;line-height:1.2}
+  .aqi-info p{color:var(--muted);font-size:14.5px;margin-top:8px}
+  .best-hour{
+    margin-top:16px;display:flex;gap:11px;align-items:flex-start;padding:13px 15px;border-radius:16px;
+    background:var(--accent-soft);border:1px solid var(--line);font-size:13.5px;color:var(--ink);transition:background 1.2s ease;
+  }
+  .best-hour svg{flex:0 0 auto;margin-top:1px;color:var(--accent);transition:color 1.2s ease}
+  .best-hour b{color:#fff}
+
+  /* AQI scale */
+  .scale{margin-top:22px}
+  .scale-bar{position:relative;height:12px;border-radius:999px;background:linear-gradient(90deg,#22c55e 0 10%,#eab308 10% 20%,#f97316 20% 30%,#ef4444 30% 40%,#a855f7 40% 60%,#991b1b 60% 100%)}
+  .scale-marker{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid rgba(0,0,0,.35);transform:translate(-50%,-50%);transition:left 1.4s cubic-bezier(.22,1,.36,1);box-shadow:0 3px 10px rgba(0,0,0,.45)}
+  .scale-labels{display:flex;justify-content:space-between;margin-top:8px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+  @media (max-width:560px){.scale-labels span:nth-child(2),.scale-labels span:nth-child(5){display:none}}
+
+  /* pollutants */
+  .pollutants{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+  @media (max-width:820px){.pollutants{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:460px){.pollutants{grid-template-columns:1fr}}
+  .pol{border:1px solid var(--line);border-radius:18px;padding:16px;background:rgba(0,0,0,.20);transition:transform .2s, border-color .2s}
+  .pol:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.3)}
+  .pol .name{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+  .pol .val{font-size:27px;font-weight:800;margin-top:4px;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+  .pol .unit{font-size:12px;color:var(--muted);font-weight:500}
+  .pol .desc{font-size:12px;color:var(--faint);margin-top:2px;min-height:30px}
+  .pol .meter{height:5px;border-radius:999px;background:rgba(255,255,255,.10);margin-top:10px;overflow:hidden}
+  .pol .meter i{display:block;height:100%;border-radius:999px;transition:width 1.1s cubic-bezier(.22,1,.36,1)}
+  .pol .tag{display:inline-block;margin-top:9px;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:3px 9px;border-radius:999px;color:#0b0f14}
+
+  /* forecast chart */
+  .chart-wrap{margin-top:14px}
+  .chart-wrap svg{width:100%;height:auto;display:block}
+  .chart-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);font-weight:600;margin-top:6px;font-variant-numeric:tabular-nums}
+  .legend{font-size:12.5px;color:var(--muted);margin-top:10px}
+
+  /* health guidance */
+  .guide-list{list-style:none;margin-top:16px;display:flex;flex-direction:column;gap:10px}
+  .guide-list li{display:flex;gap:12px;padding:14px 15px;border:1px solid var(--line);border-radius:16px;background:rgba(0,0,0,.20);font-size:14px;line-height:1.55}
+  .guide-list li .gic{flex:0 0 auto;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent);transition:background 1.2s ease,color 1.2s ease}
+  .guide-list li b{color:#fff}
+
+  /* chat */
+  .chat-box{border:1px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;height:470px;background:rgba(0,0,0,.22)}
+  .chat-log{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+  .msg-row{display:flex;gap:9px;align-items:flex-end}
+  .msg-row.user{flex-direction:row-reverse}
+  .avatar{width:30px;height:30px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;transition:background 1.2s ease}
+  .msg{max-width:82%;padding:11px 15px;border-radius:20px;font-size:14.5px;line-height:1.55;white-space:pre-line}
+  .msg.user{background:var(--accent);color:#fff;border-bottom-right-radius:6px;transition:background 1.2s ease}
+  .msg.bot{background:rgba(255,255,255,.09);border:1px solid var(--line);color:var(--ink);border-bottom-left-radius:6px}
+  .msg.bot b{color:#fff}
+  .typing{display:inline-flex;gap:4px;padding:14px 16px}
+  .typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+  .chat-input{display:flex;gap:9px;padding:12px;border-top:1px solid var(--line);background:rgba(0,0,0,.25)}
+  .chat-input input{flex:1;padding:12px 16px;border:1px solid var(--line);border-radius:999px;font-size:15px;outline:none;background:rgba(255,255,255,.06);color:var(--ink);font-family:inherit}
+  .chat-input input::placeholder{color:var(--faint)}
+  .chat-input input:focus{border-color:var(--accent)}
+  .quick{display:flex;gap:7px;flex-wrap:wrap;padding:2px 12px 12px;background:rgba(0,0,0,.25)}
+  .quick button{border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;transition:.2s}
+  .quick button:hover{border-color:var(--accent);background:var(--accent-soft)}
+
+  footer{margin-top:34px;color:var(--faint);font-size:12.5px;text-align:center;line-height:1.7}
+  footer a{color:var(--muted)}
+  footer a:hover{color:#fff}
+  .fade-in{animation:fadeUp .7s cubic-bezier(.22,1,.36,1) both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
-<header class="hero">
-  <div class="inner">
-    <span class="badge">PROMPTWARS CHALLENGE 06 &middot; URBAN AIR QUALITY ASSISTANT</span>
-    <h1>AirWise &mdash; Breathe <span>smarter</span> in your city</h1>
-    <p>Live air quality for any city on Earth, plain-language health guidance, and a chat assistant for low-emission routines and indoor air hacks. Powered by the free Open-Meteo Air Quality API &mdash; no sign-up, no key.</p>
+<div class="haze" aria-hidden="true"><span></span><span></span><span></span></div>
+
+<nav class="bar" aria-label="Main">
+  <a class="brand" href="#">
+    <span class="mark" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M2 12h14a3 3 0 1 1-3 3"/><path d="M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></svg>
+    </span>
+    <span>AirWise<small>Urban Air Quality</small></span>
+  </a>
+  <div class="nav-right">
+    <a class="nav-link" href="#forecast">Forecast</a>
+    <a class="nav-link" href="#assistant">Assistant</a>
+    <span class="live-chip"><span class="live-dot"></span>Live · Open-Meteo</span>
   </div>
-</header>
+</nav>
 
 <div class="wrap">
-  <div class="search-card">
+  <section class="hero">
+    <p class="kicker">PromptWars Challenge 06 · Urban Air Quality Assistant</p>
+    <h1>Breathe <em>smarter</em><br>in your city.</h1>
+    <p>Live air quality for any city on Earth, plain-language health guidance, and a chat assistant for low-emission routines and indoor air hacks. Free data, no sign-up, no key.</p>
+  </section>
+
+  <div class="search-card fade-in">
     <div class="search-row">
       <div class="search-box">
-        <input id="cityInput" type="text" placeholder="Search a city &mdash; e.g. Delhi, Mumbai, London, Beijing&hellip;" autocomplete="off" aria-label="Search a city">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="cityInput" type="text" placeholder="Search a city — e.g. Delhi, Mumbai, London, Beijing…" autocomplete="off" aria-label="Search a city">
         <div class="suggest" id="suggest"></div>
       </div>
       <button class="btn" id="searchBtn">Check air</button>
-      <button class="btn ghost" id="geoBtn" title="Use my current location">&#9678; My location</button>
+      <button class="btn ghost" id="geoBtn" title="Use my current location">◎ My location</button>
     </div>
     <div class="chips" id="quickCities"></div>
-    <div class="status-line" id="statusLine">Loading live air quality for <b>Delhi</b>&hellip;</div>
+    <div class="status-line" id="statusLine">Loading live air quality for <b>Delhi</b>…</div>
   </div>
 
   <div class="grid">
-    <div class="card">
-      <h2 id="cityTitle">Delhi, India</h2>
-      <div class="sub" id="citySub">Live data &middot; US AQI &middot; updated just now</div>
+    <div class="card fade-in">
+      <p class="eyebrow">Right now</p>
+      <h2 id="cityTitle" style="margin-top:6px">Delhi, India</h2>
+      <div class="sub" id="citySub">Live data · US AQI · updated just now</div>
       <div class="aqi-hero">
-        <div class="aqi-num" id="aqiCircle" style="background:#7e22ce"><b id="aqiNum">&mdash;</b><span id="aqiLabel">Loading</span></div>
+        <div class="gauge" role="img" aria-label="Air quality index gauge">
+          <svg width="196" height="196" viewBox="0 0 196 196">
+            <circle class="track" cx="98" cy="98" r="84" fill="none" stroke-width="13"/>
+            <circle class="prog" id="ringFg" cx="98" cy="98" r="84" fill="none" stroke-width="13" stroke-linecap="round" stroke-dasharray="527.8" stroke-dashoffset="527.8"/>
+          </svg>
+          <div class="gauge-center">
+            <b id="aqiNum">—</b>
+            <span id="aqiLabel">Loading</span>
+            <small>US AQI</small>
+          </div>
+        </div>
         <div class="aqi-info">
-          <h3 id="aqiHeadline">Checking the air&hellip;</h3>
+          <h3 id="aqiHeadline">Checking the air…</h3>
           <p id="aqiAdvice">Fetching the latest readings from Open-Meteo.</p>
+          <div class="best-hour" id="bestHour" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span id="bestHourText"></span>
+          </div>
         </div>
       </div>
-      <div class="pollutants" id="pollutants"></div>
-      <h2 style="margin-top:22px">Next 24 hours &mdash; AQI forecast</h2>
-      <div class="sub">Hourly US AQI, local time</div>
-      <div class="bars-wrap"><div class="bars" id="forecastBars"></div></div>
-      <div class="legend" id="forecastLegend">Hover a bar to see the hour and AQI.</div>
-      <div class="scale">
-        <div style="background:#16a34a">0&ndash;50<br>Good</div>
-        <div style="background:#ca8a04">51&ndash;100<br>Moderate</div>
-        <div style="background:#ea580c">101&ndash;150<br>Sensitive</div>
-        <div style="background:#dc2626">151&ndash;200<br>Unhealthy</div>
-        <div style="background:#7e22ce">201&ndash;300<br>Very unh.</div>
-        <div style="background:#7f1d1d">301+<br>Hazardous</div>
+      <div class="scale" aria-hidden="true">
+        <div class="scale-bar"><span class="scale-marker" id="scaleMarker" style="left:0%"></span></div>
+        <div class="scale-labels"><span>Good</span><span>Moderate</span><span>Sensitive</span><span>Unhealthy</span><span>Very unh.</span><span>Hazardous</span></div>
       </div>
     </div>
 
-    <div class="card">
-      <h2>Health guidance</h2>
+    <div class="card fade-in">
+      <p class="eyebrow">Health guidance</p>
+      <h2 style="margin-top:6px">What to do today</h2>
       <div class="sub">Based on the current AQI level</div>
       <ul class="guide-list" id="guideList"></ul>
     </div>
   </div>
 
-  <div class="card" style="margin-top:16px">
-    <h2>Ask AirWise &mdash; your air-quality assistant</h2>
-    <div class="sub">Rule-based and fully offline-friendly: it answers from the live AQI above plus curated guidance on low-emission routines and indoor air hacks. It does not send your questions anywhere.</div>
-    <div class="chat-box">
+  <div class="pollutants" id="pollutants"></div>
+
+  <div class="card fade-in" id="forecast" style="margin-top:16px">
+    <p class="eyebrow">Forecast</p>
+    <h2 style="margin-top:6px">Next 24 hours</h2>
+    <div class="sub">Hourly US AQI, local time — the line is coloured by severity</div>
+    <div class="chart-wrap" id="forecastChart"></div>
+    <div class="chart-axis" id="chartAxis"></div>
+    <div class="legend" id="forecastLegend">Hover the chart to read each hour.</div>
+  </div>
+
+  <div class="card fade-in" id="assistant" style="margin-top:16px">
+    <p class="eyebrow">Assistant</p>
+    <h2 style="margin-top:6px">Ask AirWise</h2>
+    <div class="sub">Answers from the live AQI above plus curated guidance. Your questions never leave this page.</div>
+    <div class="chat-box" style="margin-top:16px">
       <div class="chat-log" id="chatLog"></div>
       <div class="quick" id="quickReplies"></div>
       <div class="chat-input">
-        <input id="chatInput" type="text" placeholder="Ask&hellip; e.g. Should I go for a run today?" aria-label="Ask the assistant">
+        <input id="chatInput" type="text" placeholder="Ask… e.g. Should I go for a run today?" aria-label="Ask the assistant">
         <button class="btn" id="chatSend">Send</button>
       </div>
     </div>
   </div>
 
   <footer>
-    Data: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo Air Quality API</a> (CAMS / Copernicus) &amp; Open-Meteo Geocoding API &mdash; free, no key.
-    AQI bands follow the US EPA scale. This is general information, not medical advice.
-    Built for PromptWars Challenge 06 (Hack2skill).
+    Data: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo Air Quality API</a> (CAMS / Copernicus) &amp; Open-Meteo Geocoding API — free, no key.<br>
+    AQI bands follow the US EPA scale. General information, not medical advice. Built for PromptWars Challenge 06 (Hack2skill).
   </footer>
 </div>
 <script>
@@ -169,59 +309,59 @@
 
 /* ---------- AQI bands (US EPA) ---------- */
 const BANDS = [
-  { max: 50,  label: 'Good',                  color: '#16a34a', short: 'Good',
+  { max: 50,  label: 'Good',                  color: '#22c55e', sky: ['#052e1b', '#0e5c3f'],
     headline: 'The air is good — enjoy it outside.',
     advice: 'Air quality is satisfactory. Outdoor activity is fine for everyone.',
     guide: [
-      ['<b>Everyone:</b> go outside freely — walk, run, cycle, play.', ''],
-      ['<b>Windows:</b> a great time to ventilate your home naturally.', ''],
-      ['<b>Routine:</b> walk or cycle short trips instead of driving — zero tailpipe emissions.', ''],
-      ['<b>Sensitive groups:</b> no precautions needed today.', '']
+      '<b>Everyone:</b> go outside freely — walk, run, cycle, play.',
+      '<b>Windows:</b> a great time to ventilate your home naturally.',
+      '<b>Routine:</b> walk or cycle short trips instead of driving — zero tailpipe emissions.',
+      '<b>Sensitive groups:</b> no precautions needed today.'
     ]},
-  { max: 100, label: 'Moderate',              color: '#ca8a04', short: 'Moderate',
+  { max: 100, label: 'Moderate',              color: '#eab308', sky: ['#2a2408', '#6b5a10'],
     headline: 'Air is acceptable — most people are fine.',
     advice: 'Acceptable quality, but unusually sensitive people may notice mild irritation.',
     guide: [
-      ['<b>Most people:</b> outdoor activity is fine.', ''],
-      ['<b>Sensitive groups</b> (asthma, heart/lung conditions): consider shorter outdoor workouts.', ''],
-      ['<b>Routine:</b> prefer public transport or carpooling over solo car trips.', ''],
-      ['<b>Home:</b> ventilate in the morning when traffic is lighter.', '']
+      '<b>Most people:</b> outdoor activity is fine.',
+      '<b>Sensitive groups</b> (asthma, heart/lung conditions): consider shorter outdoor workouts.',
+      '<b>Routine:</b> prefer public transport or carpooling over solo car trips.',
+      '<b>Home:</b> ventilate in the morning when traffic is lighter.'
     ]},
-  { max: 150, label: 'Unhealthy for Sensitive Groups', color: '#ea580c', short: 'Sensitive',
+  { max: 150, label: 'Unhealthy for Sensitive Groups', color: '#f97316', sky: ['#2b1503', '#7c2d12'],
     headline: 'Sensitive groups should take it easy outdoors.',
     advice: 'People with asthma, heart or lung disease, children and older adults may feel effects. Others can carry on, but long or intense outdoor exertion is best reduced.',
     guide: [
-      ['<b>Sensitive groups:</b> reduce prolonged or heavy outdoor exertion; keep reliever inhaler handy.', ''],
-      ['<b>Everyone else:</b> shorter outdoor workouts are fine; avoid rush-hour traffic corridors.', ''],
-      ['<b>Mask:</b> an N95/FFP2 helps if you must be near traffic or dust.', ''],
-      ['<b>Home:</b> keep windows shut during peak traffic; run a purifier on low if you have one.', '']
+      '<b>Sensitive groups:</b> reduce prolonged or heavy outdoor exertion; keep reliever inhaler handy.',
+      '<b>Everyone else:</b> shorter outdoor workouts are fine; avoid rush-hour traffic corridors.',
+      '<b>Mask:</b> an N95/FFP2 helps if you must be near traffic or dust.',
+      '<b>Home:</b> keep windows shut during peak traffic; run a purifier on low if you have one.'
     ]},
-  { max: 200, label: 'Unhealthy',             color: '#dc2626', short: 'Unhealthy',
+  { max: 200, label: 'Unhealthy',             color: '#ef4444', sky: ['#2b0606', '#7f1d1d'],
     headline: 'The air is unhealthy — limit outdoor exertion.',
     advice: 'Everyone may start to feel effects. Sensitive groups may experience more serious symptoms.',
     guide: [
-      ['<b>Everyone:</b> avoid long or intense outdoor exercise; move workouts indoors.', ''],
-      ['<b>Sensitive groups:</b> stay indoors as much as possible; follow your action plan.', ''],
-      ['<b>Mask:</b> wear a well-fitted N95/FFP2 outdoors.', ''],
-      ['<b>Home:</b> seal windows, run a HEPA purifier, avoid candles, incense and smoking indoors.', '']
+      '<b>Everyone:</b> avoid long or intense outdoor exercise; move workouts indoors.',
+      '<b>Sensitive groups:</b> stay indoors as much as possible; follow your action plan.',
+      '<b>Mask:</b> wear a well-fitted N95/FFP2 outdoors.',
+      '<b>Home:</b> seal windows, run a HEPA purifier, avoid candles, incense and smoking indoors.'
     ]},
-  { max: 300, label: 'Very Unhealthy',        color: '#7e22ce', short: 'Very unh.',
+  { max: 300, label: 'Very Unhealthy',        color: '#a855f7', sky: ['#1e0533', '#581c87'],
     headline: 'Very unhealthy air — stay indoors if you can.',
     advice: 'Health alert: the risk of serious effects is higher for everyone.',
     guide: [
-      ['<b>Everyone:</b> avoid all outdoor exertion; stay indoors with windows closed.', ''],
-      ['<b>Children &amp; elderly:</b> keep them indoors; watch for coughing, wheezing or breathlessness.', ''],
-      ['<b>Mask:</b> N95/FFP2 is essential if you must go out.', ''],
-      ['<b>Home:</b> HEPA purifier on high in the room you use most; do not vacuum without a HEPA filter.', '']
+      '<b>Everyone:</b> avoid all outdoor exertion; stay indoors with windows closed.',
+      '<b>Children &amp; elderly:</b> keep them indoors; watch for coughing, wheezing or breathlessness.',
+      '<b>Mask:</b> N95/FFP2 is essential if you must go out.',
+      '<b>Home:</b> HEPA purifier on high in the room you use most; do not vacuum without a HEPA filter.'
     ]},
-  { max: 500, label: 'Hazardous',             color: '#7f1d1d', short: 'Hazardous',
+  { max: 500, label: 'Hazardous',             color: '#dc2626', sky: ['#1a0505', '#450a0a'],
     headline: 'Hazardous air — emergency conditions.',
     advice: 'Everyone is likely to be affected. Treat this as a health emergency and stay indoors.',
     guide: [
-      ['<b>Everyone:</b> remain indoors; avoid any outdoor physical activity.', ''],
-      ['<b>Symptoms</b> (chest tightness, severe breathlessness): seek medical help promptly.', ''],
-      ['<b>Mask:</b> N95/FFP2 if you must step out, even briefly.', ''],
-      ['<b>Home:</b> seal gaps around doors/windows, purifier on high, avoid all indoor smoke sources.', '']
+      '<b>Everyone:</b> remain indoors; avoid any outdoor physical activity.',
+      '<b>Symptoms</b> (chest tightness, severe breathlessness): seek medical help promptly.',
+      '<b>Mask:</b> N95/FFP2 if you must step out, even briefly.',
+      '<b>Home:</b> seal gaps around doors/windows, purifier on high, avoid all indoor smoke sources.'
     ]}
 ];
 function bandFor(aqi){
@@ -229,9 +369,14 @@ function bandFor(aqi){
   for (const b of BANDS) if (aqi <= b.max) return b;
   return BANDS[BANDS.length - 1];
 }
+const GUIDE_ICONS = [
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13" cy="4" r="1.8"/><path d="M13 8 10 12l2.5 3L11 21M10 12 6.5 14M12.5 15 16 18l1 3.5M13 8l3 2 3 .5"/></svg>',
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.2"/></svg>',
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 21c-4 0-7-3.2-7-7.5C5 8 9.5 4.5 12 3c2.5 1.5 7 5 7 10.5 0 4.3-3 7.5-7 7.5Z"/><path d="M12 21v-8"/></svg>',
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg>'
+];
 
 /* ---------- Pollutants ---------- */
-/* status thresholds are rough, practical cut-offs (µg/m³) for "good / moderate / high" */
 const POLLUTANTS = [
   { key: 'pm2_5',            name: 'PM2.5', unit: 'µg/m³', desc: 'Fine particles — the main health risk', t: [12, 35] },
   { key: 'pm10',             name: 'PM10',  unit: 'µg/m³', desc: 'Coarse particles — dust & pollen',      t: [20, 50] },
@@ -241,10 +386,11 @@ const POLLUTANTS = [
   { key: 'carbon_monoxide',  name: 'CO',    unit: 'µg/m³', desc: 'Incomplete combustion',                t: [1000, 4000] }
 ];
 function polStatus(v, t){
-  if (v == null || isNaN(v)) return { label: '—', color: '#94a3b8' };
-  if (v <= t[0]) return { label: 'Good', color: '#16a34a' };
-  if (v <= t[1]) return { label: 'Moderate', color: '#ca8a04' };
-  return { label: 'High', color: '#dc2626' };
+  if (v == null || isNaN(v)) return { label: '—', color: '#94a3b8', pct: 0 };
+  const pct = Math.max(3, Math.min(100, (v / (t[1] * 2.2)) * 100));
+  if (v <= t[0]) return { label: 'Good', color: '#22c55e', pct };
+  if (v <= t[1]) return { label: 'Moderate', color: '#eab308', pct };
+  return { label: 'High', color: '#ef4444', pct };
 }
 
 /* ---------- Demo fallback (clearly labelled; used only if the live API is unreachable) ---------- */
@@ -264,6 +410,7 @@ const DEMO = {
 
 /* ---------- State ---------- */
 let state = { city: 'Delhi', country: 'India', lat: 28.65, lon: 77.23, aqi: null, demo: false, data: null };
+let shownAqi = 0;
 const $ = id => document.getElementById(id);
 const QUICK_CITIES = [
   { name: 'Delhi', country: 'India', lat: 28.65, lon: 77.23 },
@@ -275,55 +422,118 @@ const QUICK_CITIES = [
 ];
 
 /* ---------- Rendering ---------- */
+function animateAqi(target){
+  const from = shownAqi, t0 = performance.now(), dur = 1100;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    shownAqi = from + (target - from) * e;
+    $('aqiNum').textContent = Math.round(shownAqi);
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function smoothPath(pts){
+  if (pts.length < 3) return 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+  let d = 'M' + pts[0][0].toFixed(1) + ' ' + pts[0][1].toFixed(1);
+  for (let i = 0; i < pts.length - 1; i++){
+    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ' C' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1);
+  }
+  return d;
+}
+function renderForecast(d){
+  const W = 720, H = 210, PAD = 14;
+  const times = (d && d.hourly && d.hourly.time) || [];
+  const vals = (d && d.hourly && d.hourly.us_aqi) || [];
+  const nowIdx = times.findIndex(t => new Date(t).getTime() >= Date.now() - 3600e3);
+  const start = nowIdx < 0 ? 0 : nowIdx;
+  const pts = [], meta = [];
+  for (let i = start; i < times.length && pts.length < 24; i++){
+    const v = vals[i];
+    if (v == null) continue;
+    const x = PAD + (pts.length / 23) * (W - PAD * 2);
+    const y = H - 26 - Math.min(1, v / 420) * (H - 56);
+    pts.push([x, y]);
+    meta.push({ t: times[i], v });
+  }
+  const wrap = $('forecastChart'), axis = $('chartAxis');
+  if (!pts.length){
+    wrap.innerHTML = '';
+    axis.innerHTML = '';
+    $('forecastLegend').textContent = 'Forecast unavailable right now.';
+    $('bestHour').hidden = true;
+    return;
+  }
+  const line = smoothPath(pts);
+  const area = line + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + (H - 22) + ' L' + pts[0][0].toFixed(1) + ' ' + (H - 22) + ' Z';
+  const dots = pts.map((p, i) => {
+    const dt = new Date(meta[i].t);
+    const label = dt.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' — US AQI ' + Math.round(meta[i].v) + ' (' + bandFor(meta[i].v).label + ')';
+    return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="9" fill="transparent"><title>' + label + '</title></circle>' +
+           '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="' + bandFor(meta[i].v).color + '" stroke="rgba(0,0,0,.4)" stroke-width="1"><title>' + label + '</title></circle>';
+  }).join('');
+  wrap.innerHTML =
+    '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="24 hour AQI forecast chart">' +
+    '<defs><linearGradient id="aqiFill" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0%" stop-color="var(--accent)" stop-opacity=".38"/><stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>' +
+    '</linearGradient></defs>' +
+    [50, 100, 150, 200, 300].map(g => {
+      const y = H - 26 - Math.min(1, g / 420) * (H - 56);
+      return '<line x1="' + PAD + '" x2="' + (W - PAD) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="rgba(255,255,255,.08)" stroke-dasharray="3 5"/>' +
+             '<text x="' + (W - PAD) + '" y="' + (y - 4).toFixed(1) + '" fill="rgba(245,247,250,.4)" font-size="10" font-weight="700" text-anchor="end">' + g + '</text>';
+    }).join('') +
+    '<path d="' + area + '" fill="url(#aqiFill)"/>' +
+    '<path d="' + line + '" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>' +
+    dots + '</svg>';
+  const fmt = i => new Date(meta[i].t).toLocaleTimeString([], { hour: 'numeric' });
+  axis.innerHTML = [0, 6, 12, 18, pts.length - 1].map(i => '<span>' + fmt(Math.min(i, pts.length - 1)) + '</span>').join('');
+  $('forecastLegend').textContent = 'Next ' + pts.length + ' hours, local time — hover a point for the exact hour and AQI.';
+  /* best hour to be outside */
+  let best = 0;
+  meta.forEach((m, i) => { if (m.v < meta[best].v) best = i; });
+  const bt = new Date(meta[best].t);
+  $('bestHourText').innerHTML = '<b>Cleanest window:</b> around ' +
+    bt.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' }) +
+    ' — AQI drops to about <b>' + Math.round(meta[best].v) + '</b> (' + bandFor(meta[best].v).label + '). Plan walks and workouts then.';
+  $('bestHour').hidden = false;
+}
 function renderAll(){
   const d = state.data;
   const aqi = d && d.current && d.current.us_aqi != null ? d.current.us_aqi : null;
   state.aqi = aqi;
   const band = bandFor(aqi);
+  /* the sky itself reacts to the air */
+  document.documentElement.style.setProperty('--sky1', band.sky[0]);
+  document.documentElement.style.setProperty('--sky2', band.sky[1]);
+  document.documentElement.style.setProperty('--accent', band.color);
+  document.documentElement.style.setProperty('--accent-soft', band.color + '2e');
   $('cityTitle').textContent = state.city + (state.country ? ', ' + state.country : '');
   $('citySub').textContent = (state.demo ? 'Demo data — live API unreachable · ' : 'Live data · ') +
     'US AQI · updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  $('aqiCircle').style.background = band.color;
-  $('aqiNum').textContent = aqi == null ? '—' : Math.round(aqi);
+  const CIRC = 527.8;
+  $('ringFg').style.strokeDashoffset = aqi == null ? CIRC : (CIRC * (1 - Math.min(500, aqi) / 500)).toFixed(1);
+  if (aqi == null){ $('aqiNum').textContent = '—'; shownAqi = 0; } else animateAqi(aqi);
   $('aqiLabel').textContent = band.label;
   $('aqiHeadline').textContent = band.headline;
   $('aqiAdvice').textContent = band.advice + (state.demo ? ' (Showing realistic sample data because the live API could not be reached.)' : '');
-  $('guideList').innerHTML = band.guide.map(g => '<li>' + g[0] + '</li>').join('');
+  $('scaleMarker').style.left = (aqi == null ? 0 : Math.min(100, (aqi / 500) * 100)) + '%';
+  $('guideList').innerHTML = band.guide.map((g, i) =>
+    '<li><span class="gic">' + GUIDE_ICONS[i % GUIDE_ICONS.length] + '</span><span>' + g + '</span></li>').join('');
   $('statusLine').innerHTML = state.demo
     ? '<span class="demo">Demo data</span> — live Open-Meteo API unreachable, showing realistic sample readings for ' + state.city + '.'
     : 'Live from Open-Meteo · ' + state.city + ' (' + state.lat.toFixed(2) + ', ' + state.lon.toFixed(2) + ')';
-  /* pollutants */
   $('pollutants').innerHTML = POLLUTANTS.map(p => {
     const v = d && d.current ? d.current[p.key] : null;
     const s = polStatus(v, p.t);
     return '<div class="pol"><div class="name">' + p.name + '</div>' +
       '<div class="val">' + (v == null ? '—' : (v >= 100 ? Math.round(v) : v.toFixed(1))) + ' <span class="unit">' + p.unit + '</span></div>' +
-      '<div style="font-size:12px;color:var(--muted)">' + p.desc + '</div>' +
+      '<div class="desc">' + p.desc + '</div>' +
+      '<div class="meter"><i style="width:' + s.pct + '%;background:' + s.color + '"></i></div>' +
       '<span class="tag" style="background:' + s.color + '">' + s.label + '</span></div>';
   }).join('');
-  /* forecast bars */
-  const bars = $('forecastBars');
-  bars.innerHTML = '';
-  const times = (d && d.hourly && d.hourly.time) || [];
-  const vals = (d && d.hourly && d.hourly.us_aqi) || [];
-  const nowIdx = times.findIndex(t => new Date(t).getTime() >= Date.now() - 3600e3);
-  const start = nowIdx < 0 ? 0 : nowIdx;
-  let shown = 0;
-  for (let i = start; i < times.length && shown < 24; i++, shown++){
-    const v = vals[i];
-    if (v == null) continue;
-    const b = bandFor(v);
-    const el = document.createElement('div');
-    el.className = 'bar';
-    el.style.height = Math.max(6, Math.min(100, v / 3)) + '%';
-    el.style.background = b.color;
-    const dt = new Date(times[i]);
-    el.title = dt.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) + ' — US AQI ' + Math.round(v) + ' (' + b.label + ')';
-    bars.appendChild(el);
-  }
-  $('forecastLegend').textContent = shown
-    ? 'Next ' + shown + ' hours, local time — hover a bar for the hour and AQI.'
-    : 'Forecast unavailable right now.';
+  renderForecast(d);
 }
 
 /* ---------- Data fetching ---------- */
@@ -409,18 +619,23 @@ $('quickCities').addEventListener('click', e => {
 
 /* ---------- Chat assistant (rule-based, client-side) ---------- */
 const QUICK_Q = ['Should I go for a run today?', 'How can I cut my emissions?', 'Indoor air hacks', 'Do I need a mask?', 'What is PM2.5?'];
+const BOT_AVATAR = '<span class="avatar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 8h9a3 3 0 1 0-3-3"/><path d="M2 12h14a3 3 0 1 1-3 3"/><path d="M3 16h6a2.5 2.5 0 1 1-2.5 2.5"/></svg></span>';
 function aqiWord(){ return state.aqi == null ? 'unknown right now' : Math.round(state.aqi) + ' (' + bandFor(state.aqi).label + ')'; }
 function botSay(text){
   const log = $('chatLog');
-  const d = document.createElement('div');
-  d.className = 'msg bot'; d.innerHTML = text;
-  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+  row.innerHTML = BOT_AVATAR + '<div class="msg bot">' + text + '</div>';
+  log.appendChild(row); log.scrollTop = log.scrollHeight;
 }
 function userSay(text){
   const log = $('chatLog');
+  const row = document.createElement('div');
+  row.className = 'msg-row user';
   const d = document.createElement('div');
   d.className = 'msg user'; d.textContent = text;
-  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  row.appendChild(d);
+  log.appendChild(row); log.scrollTop = log.scrollHeight;
 }
 function answer(q){
   const s = q.toLowerCase();
@@ -474,7 +689,12 @@ function ask(q){
   const text = (q || '').trim();
   if (!text) return;
   userSay(text);
-  setTimeout(() => botSay(answer(text)), 350);
+  const log = $('chatLog');
+  const row = document.createElement('div');
+  row.className = 'msg-row';
+  row.innerHTML = BOT_AVATAR + '<div class="msg bot typing"><i></i><i></i><i></i></div>';
+  log.appendChild(row); log.scrollTop = log.scrollHeight;
+  setTimeout(() => { row.remove(); botSay(answer(text)); }, 650);
 }
 $('chatSend').addEventListener('click', () => { ask($('chatInput').value); $('chatInput').value = ''; $('chatInput').focus(); });
 $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter'){ ask($('chatInput').value); $('chatInput').value = ''; } });
