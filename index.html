@@ -975,6 +975,44 @@ async function loadCity(city){
   booted = true;
 }
 
+
+/* Indian state/region aliases the geocoding gazetteer misses (e.g. Goa) */
+const IN_ALIASES = [
+  { match:'goa', name:'Goa (Panaji)', admin1:'Goa', country:'India', country_code:'IN', latitude:15.4909, longitude:73.8278 },
+  { match:'kerala', name:'Kerala (Kochi)', admin1:'Kerala', country:'India', country_code:'IN', latitude:9.9312, longitude:76.2673 },
+  { match:'punjab', name:'Punjab (Ludhiana)', admin1:'Punjab', country:'India', country_code:'IN', latitude:30.9010, longitude:75.8573 },
+  { match:'gujarat', name:'Gujarat (Ahmedabad)', admin1:'Gujarat', country:'India', country_code:'IN', latitude:23.0225, longitude:72.5714 },
+  { match:'rajasthan', name:'Rajasthan (Jaipur)', admin1:'Rajasthan', country:'India', country_code:'IN', latitude:26.9124, longitude:75.7873 },
+  { match:'uttar pradesh', name:'Uttar Pradesh (Lucknow)', admin1:'Uttar Pradesh', country:'India', country_code:'IN', latitude:26.8467, longitude:80.9462 },
+  { match:'madhya pradesh', name:'Madhya Pradesh (Indore)', admin1:'Madhya Pradesh', country:'India', country_code:'IN', latitude:22.7196, longitude:75.8577 },
+  { match:'bihar', name:'Bihar (Patna)', admin1:'Bihar', country:'India', country_code:'IN', latitude:25.5941, longitude:85.1376 },
+  { match:'assam', name:'Assam (Guwahati)', admin1:'Assam', country:'India', country_code:'IN', latitude:26.1445, longitude:91.7362 },
+  { match:'kashmir', name:'Kashmir (Srinagar)', admin1:'Jammu and Kashmir', country:'India', country_code:'IN', latitude:34.0837, longitude:74.7973 },
+  { match:'uttarakhand', name:'Uttarakhand (Dehradun)', admin1:'Uttarakhand', country:'India', country_code:'IN', latitude:30.3165, longitude:78.0322 },
+  { match:'himachal', name:'Himachal (Shimla)', admin1:'Himachal Pradesh', country:'India', country_code:'IN', latitude:31.1048, longitude:77.1734 },
+  { match:'odisha', name:'Odisha (Bhubaneswar)', admin1:'Odisha', country:'India', country_code:'IN', latitude:20.2961, longitude:85.8245 },
+  { match:'jharkhand', name:'Jharkhand (Ranchi)', admin1:'Jharkhand', country:'India', country_code:'IN', latitude:23.3441, longitude:85.3096 },
+  { match:'chhattisgarh', name:'Chhattisgarh (Raipur)', admin1:'Chhattisgarh', country:'India', country_code:'IN', latitude:21.2514, longitude:81.6296 },
+  { match:'haryana', name:'Haryana (Gurugram)', admin1:'Haryana', country:'India', country_code:'IN', latitude:28.4595, longitude:77.0266 },
+  { match:'west bengal', name:'West Bengal (Kolkata)', admin1:'West Bengal', country:'India', country_code:'IN', latitude:22.5726, longitude:88.3639 },
+  { match:'tamil nadu', name:'Tamil Nadu (Chennai)', admin1:'Tamil Nadu', country:'India', country_code:'IN', latitude:13.0827, longitude:80.2707 },
+  { match:'karnataka', name:'Karnataka (Bengaluru)', admin1:'Karnataka', country:'India', country_code:'IN', latitude:12.9716, longitude:77.5946 },
+  { match:'maharashtra', name:'Maharashtra (Mumbai)', admin1:'Maharashtra', country:'India', country_code:'IN', latitude:19.0760, longitude:72.8777 },
+  { match:'telangana', name:'Telangana (Hyderabad)', admin1:'Telangana', country:'India', country_code:'IN', latitude:17.3850, longitude:78.4867 },
+  { match:'andhra pradesh', name:'Andhra Pradesh (Visakhapatnam)', admin1:'Andhra Pradesh', country:'India', country_code:'IN', latitude:17.6868, longitude:83.2185 }
+];
+function mergeSuggestions(q, results){
+  const ql = q.toLowerCase();
+  const alias = IN_ALIASES.filter(a => a.match.startsWith(ql) || ql.startsWith(a.match));
+  const api = (results || []).slice().sort((a, b) => (b.country_code === 'IN') - (a.country_code === 'IN'));
+  const seen = new Set(alias.map(a => a.name));
+  return alias.concat(api.filter(r => !seen.has(r.name))).slice(0, 6);
+}
+function aliasExact(q){
+  const ql = q.toLowerCase();
+  return IN_ALIASES.find(a => a.match === ql) || null;
+}
+
 /* ---------- City search ---------- */
 let searchTimer = null;
 $('cityInput').addEventListener('input', () => {
@@ -986,9 +1024,9 @@ $('cityInput').addEventListener('input', () => {
   box.style.display = 'block';
   searchTimer = setTimeout(async () => {
     try {
-      const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json');
+      const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=10&language=en&format=json');
       const j = await res.json();
-      const list = (j.results || []).slice(0, 5);
+      const list = mergeSuggestions(q, j.results);
       if (!list.length){ box.style.display = 'none'; return; }
       box.innerHTML = '';
       list.forEach(r => {
@@ -1009,10 +1047,12 @@ function doSearch(){
   const q = $('cityInput').value.trim();
   if (!q) return;
   const box = $('suggest');
-  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=5&language=en&format=json')
+  const alias = aliasExact(q);
+  if (alias){ box.style.display = 'none'; loadCity({ name: alias.name, country: alias.country, lat: alias.latitude, lon: alias.longitude }); return; }
+  fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(q) + '&count=10&language=en&format=json')
     .then(r => r.json())
     .then(j => {
-      const list = (j.results || []).slice(0, 5);
+      const list = mergeSuggestions(q, j.results);
       if (!list.length){ box.style.display = 'none'; $('statusLine').textContent = 'No city found for "' + q + '". Try another spelling.'; return; }
       const exact = list.find(r => r.name.toLowerCase() === q.toLowerCase());
       if (exact){ box.style.display = 'none'; loadCity({ name: exact.name, country: exact.country, lat: exact.latitude, lon: exact.longitude }); return; }
